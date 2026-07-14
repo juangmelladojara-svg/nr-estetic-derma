@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: var(--font-jakarta), system-ui, sans-serif;
+  --font-serif-drama: var(--font-cormorant), serif;
+
+  --color-crema: #f4ead9;
+  --color-crema-2: #eee0ca;
+  --color-tinta: #1a1712;
+  --color-tan: #cdae86;
+  --color-tan-suave: #e3d2b6;
+  --color-terracota: #b98a63;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-crema);
+  color: var(--color-tinta);
+}
+
+.noise::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.04;
+  z-index: 50;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
