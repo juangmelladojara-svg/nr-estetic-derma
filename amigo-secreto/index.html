@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Amigo Secreto · Familia Mellado</title>
+<meta name="claude:search" content="Juego de amigo secreto navideño para cuatro personas. Se escriben los nombres, se hace un sorteo justo y cada participante descubre en privado a quién le regala, pasando el teléfono o con un enlace propio. Fondo verde oscuro con nieve, tarjeta crema y un regalo rojo que se abre. También llamado Secret Santa o intercambio de regalos.">
 <style>
   :root {
     --green: #123a2e;
@@ -70,7 +71,12 @@
   .btn:focus-visible, .person:focus-visible, .gift:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
   .btn.ghost { background: transparent; color: var(--muted); border: 1.5px solid var(--line); }
   .btn.ghost:hover { background: #f3ecdf; }
-  .btn.small { width: auto; padding: 8px 14px; font-size: .85rem; border-radius: 9px; }
+  .btn.small { width: auto; min-height: 44px; padding: 8px 14px; font-size: .85rem; border-radius: 9px; }
+  .links li { flex-wrap: wrap; }
+  .links input { flex: 1 1 100%; font-size: .85rem; padding: 8px 10px; }
+  .confirm-reset { background: #f3ecdf; border-radius: 12px; padding: 14px; margin-top: 10px; text-align: center; }
+  .confirm-reset p { margin: 0 0 12px; font-size: .92rem; }
+  .confirm-reset div { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
   .error { color: var(--red); font-size: .9rem; min-height: 1.3em; margin: 0 0 10px; }
 
   /* Paso 2 */
@@ -199,10 +205,10 @@
     <p class="lead">Escribe los nombres de los cuatro participantes. Nadie puede salir sorteado consigo mismo.</p>
     <form id="setup-form" novalidate>
       <div class="names">
-        <div class="name-row"><span class="num">1</span><input type="text" name="n" maxlength="30" placeholder="Nombre" aria-label="Participante 1" autocomplete="off"></div>
-        <div class="name-row"><span class="num">2</span><input type="text" name="n" maxlength="30" placeholder="Nombre" aria-label="Participante 2" autocomplete="off"></div>
-        <div class="name-row"><span class="num">3</span><input type="text" name="n" maxlength="30" placeholder="Nombre" aria-label="Participante 3" autocomplete="off"></div>
-        <div class="name-row"><span class="num">4</span><input type="text" name="n" maxlength="30" placeholder="Nombre" aria-label="Participante 4" autocomplete="off"></div>
+        <div class="name-row"><span class="num">1</span><input type="text" name="n" id="n1" maxlength="30" placeholder="Nombre" aria-label="Participante 1" autocomplete="off"></div>
+        <div class="name-row"><span class="num">2</span><input type="text" name="n" id="n2" maxlength="30" placeholder="Nombre" aria-label="Participante 2" autocomplete="off"></div>
+        <div class="name-row"><span class="num">3</span><input type="text" name="n" id="n3" maxlength="30" placeholder="Nombre" aria-label="Participante 3" autocomplete="off"></div>
+        <div class="name-row"><span class="num">4</span><input type="text" name="n" id="n4" maxlength="30" placeholder="Nombre" aria-label="Participante 4" autocomplete="off"></div>
       </div>
       <div class="row2">
         <div>
@@ -239,6 +245,13 @@
       <ul class="links" id="links"></ul>
     </details>
     <button type="button" class="btn ghost" id="reset">Hacer un sorteo nuevo</button>
+    <div class="confirm-reset" id="reset-box" hidden>
+      <p>¿Seguro? Se borrará el sorteo actual y habrá que hacerlo de nuevo.</p>
+      <div>
+        <button type="button" class="btn small" id="reset-yes">Sí, borrar</button>
+        <button type="button" class="btn ghost small" id="reset-no">Cancelar</button>
+      </div>
+    </div>
   </section>
 
   <footer>Hecho con cariño para la familia Mellado</footer>
@@ -281,6 +294,8 @@
 
 <script>
 (() => {
+  // Dirección pública de la página en Claude (para los enlaces individuales)
+  const SHARE_BASE = 'https://claude.ai/artifact/LJZDJEftYYcYc34BC2tnGf';
   const STORE_KEY = 'amigo-secreto-mellado-v1';
   const SALT = new TextEncoder().encode('familia-mellado-navidad');
   const N = 4;
@@ -292,6 +307,17 @@
     let s = '';
     bytes.forEach((b, i) => { s += String.fromCharCode(b ^ SALT[i % SALT.length]); });
     return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function toHex(obj) {
+    const bytes = new TextEncoder().encode(JSON.stringify(obj));
+    return Array.from(bytes, (b, i) => (b ^ SALT[i % SALT.length]).toString(16).padStart(2, '0')).join('');
+  }
+  function fromHex(hex) {
+    try {
+      const pairs = hex.match(/../g) || [];
+      const bytes = Uint8Array.from(pairs, (h, i) => parseInt(h, 16) ^ SALT[i % SALT.length]);
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch { return null; }
   }
   function decode(str) {
     try {
@@ -436,7 +462,10 @@
 
   function linkFor(i) {
     const payload = { n: state.names[i], r: state.names[state.pairs[i]], b: state.budget, d: state.date };
-    return location.href.split('#')[0] + '#s=' + encode(payload);
+    // Dentro del visor de Claude la página corre en un marco: el enlace debe apuntar a la página publicada.
+    const framed = window.top !== window;
+    const base = framed && SHARE_BASE ? SHARE_BASE : location.href.split('#')[0];
+    return base + '#s' + toHex(payload);
   }
   async function shareLink(i) {
     const url = linkFor(i);
@@ -445,12 +474,35 @@
       await navigator.clipboard.writeText(text + ' ' + url);
       toast('Enlace de ' + state.names[i] + ' copiado');
     } catch {
-      window.prompt('Copia este enlace para ' + state.names[i] + ':', url);
+      // Si no se puede copiar, mostrar el enlace para copiarlo a mano
+      const li = $('links').children[i];
+      let field = li.querySelector('input');
+      if (!field) {
+        field = document.createElement('input');
+        field.type = 'text';
+        field.readOnly = true;
+        field.setAttribute('aria-label', 'Enlace para ' + state.names[i]);
+        li.appendChild(field);
+      }
+      field.value = url;
+      field.focus();
+      field.select();
+      toast('Copia el enlace a mano');
     }
   }
 
   $('reset').addEventListener('click', () => {
-    if (!confirm('¿Seguro? Se borrará el sorteo actual y habrá que hacerlo de nuevo.')) return;
+    $('reset-box').hidden = false;
+    $('reset').hidden = true;
+    $('reset-yes').focus();
+  });
+  $('reset-no').addEventListener('click', () => {
+    $('reset-box').hidden = true;
+    $('reset').hidden = false;
+  });
+  $('reset-yes').addEventListener('click', () => {
+    $('reset-box').hidden = true;
+    $('reset').hidden = false;
     try { localStorage.removeItem(STORE_KEY); } catch {}
     state = null;
     $('step-reveal').hidden = true;
@@ -538,18 +590,22 @@
   }
 
   // ---------- Inicio ----------
-  const hash = location.hash.match(/^#s=([\w-]+)$/);
-  if (hash) {
-    const data = decode(hash[1]);
+  function checkHash() {
+    const m = location.hash.match(/^#s([0-9a-f]+)$/);
+    const data = m && fromHex(m[1]);
     if (data && data.n && data.r) {
       linkMode = data;
       $('step-setup').hidden = true;
+      $('step-reveal').hidden = true;
       $('g-name').textContent = data.n;
+      resetGift();
       $('overlay').hidden = false;
       $('app').setAttribute('aria-hidden', 'true');
       showStep('s-gift');
     }
   }
+  checkHash();
+  addEventListener('hashchange', checkHash);
   if (!linkMode) {
     state = load();
     if (state) {
@@ -560,6 +616,23 @@
       showReveal();
     }
   }
+
+  // ---------- Conservar lo escrito si la página se recarga ----------
+  const hot = window.claude?.hot;
+  hot?.snapshot?.(() => ({
+    names: nameInputs.map((i) => i.value),
+    budget: $('budget').value,
+    date: $('date').value,
+    noMutual: $('no-mutual').checked,
+  }));
+  const restoreFields = (d) => {
+    if (!d || state || linkMode || !Array.isArray(d.names)) return;
+    d.names.forEach((v, i) => { if (nameInputs[i] && typeof v === 'string') nameInputs[i].value = v; });
+    if (typeof d.budget === 'string') $('budget').value = d.budget;
+    if (typeof d.date === 'string') $('date').value = d.date;
+    if (typeof d.noMutual === 'boolean') $('no-mutual').checked = d.noMutual;
+  };
+  if (hot?.ready) hot.ready(restoreFields); else restoreFields(hot?.data);
 
   // ---------- Nieve ----------
   const canvas = $('snow');
