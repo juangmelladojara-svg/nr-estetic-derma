@@ -402,13 +402,33 @@
   }
 
   // ---------- Guardar el sorteo en la página (para todos) ----------
+  // El visor agrega su propio código al inicio del <head>, antes de <meta charset>.
+  // Se quita para guardar solo la página original.
+  // (Las marcas se arman por partes para que este mismo código no las contenga.)
+  const RT = 'frame-' + 'runtime', META = '<meta charset=' + '"UTF-8">';
+  function cleanSource(t) {
+    if (typeof t !== 'string') return null;
+    const start = t.indexOf('<!-- ' + RT + ' -->');
+    if (start !== -1) {
+      const end = t.indexOf(META, start);
+      if (end === -1) return null;
+      t = t.slice(0, start) + t.slice(end);
+    }
+    t = t.trim();
+    if (!/^<!DOCTYPE html>/i.test(t)) t = '<!DOCTYPE html>\n' + t;
+    if (t.includes(RT) || t.includes('__FRAME' + '_')) return null;
+    if (!t.includes('id="sorteo"') || !t.includes(META) || !/<\/html>$/i.test(t)) return null;
+    return t + '\n';
+  }
   async function pageSource() {
     try {
       const r = await fetch(location.href.split('#')[0], { cache: 'no-store' });
-      const t = await r.text();
-      if (r.ok && /^<!DOCTYPE html>/i.test(t.trim()) && t.includes('id="sorteo"')) return t;
+      const t = r.ok && cleanSource(await r.text());
+      if (t) return t;
     } catch {}
-    return INITIAL_HTML;
+    const t = cleanSource(INITIAL_HTML);
+    if (t) return t;
+    throw new Error('source');
   }
   async function publishDraw(data, errEl, btn) {
     const label = btn.textContent;
