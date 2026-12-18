@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amigo Secreto · Familia Mellado</title>
+<style>
+  :root {
+    --green: #123a2e;
+    --green-2: #0b241c;
+    --cream: #fbf6ec;
+    --paper: #fffdf8;
+    --ink: #2a1f17;
+    --muted: #6f6358;
+    --red: #b3262d;
+    --red-dark: #8e1c22;
+    --gold: #d6a84e;
+    --line: #e6dccb;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  html { background: var(--green-2); }
+  body {
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: radial-gradient(ellipse 120% 900px at top, #1b4d3d 0%, var(--green) 50%, var(--green-2) 100%) no-repeat var(--green-2);
+    -webkit-tap-highlight-color: transparent;
+  }
+  [hidden] { display: none !important; }
+  #snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+
+  .wrap { position: relative; z-index: 1; max-width: 540px; margin: 0 auto; padding: 44px 20px 56px; }
+  header { text-align: center; color: var(--cream); margin-bottom: 28px; }
+  .eyebrow { letter-spacing: .22em; text-transform: uppercase; font-size: .72rem; color: var(--gold); margin: 0 0 10px; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-weight: normal; font-size: clamp(2.3rem, 9vw, 3.1rem); line-height: 1.02; margin: 0; }
+  h1 span { display: block; font-style: italic; color: var(--gold); font-size: .55em; margin-top: 10px; }
+
+  .card { background: var(--cream); border-radius: 20px; padding: 28px 24px; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+  h2 { font-family: Georgia, serif; font-weight: normal; font-size: 1.45rem; margin: 0 0 6px; }
+  .lead { color: var(--muted); margin: 0 0 22px; line-height: 1.5; font-size: .95rem; }
+
+  label { display: block; font-size: .82rem; font-weight: 600; margin-bottom: 6px; }
+  input[type=text], input[type=date] {
+    width: 100%; padding: 12px 14px; font: inherit; font-size: 1rem;
+    border: 1.5px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink);
+  }
+  input:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 3px rgba(179,38,45,.15); }
+
+  .names { display: grid; gap: 10px; margin-bottom: 22px; }
+  .name-row { display: flex; align-items: center; gap: 10px; }
+  .num {
+    flex: none; width: 30px; height: 30px; border-radius: 50%;
+    background: var(--green); color: var(--cream); display: grid; place-items: center;
+    font-size: .82rem; font-weight: 600;
+  }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  @media (max-width: 400px) { .row2 { grid-template-columns: 1fr; } }
+  .check { display: flex; gap: 10px; align-items: flex-start; font-weight: normal; font-size: .9rem; color: var(--muted); margin: 6px 0 18px; cursor: pointer; line-height: 1.4; }
+  .check input { margin-top: 3px; width: 17px; height: 17px; accent-color: var(--red); flex: none; }
+
+  .btn {
+    display: inline-flex; justify-content: center; align-items: center; gap: 8px;
+    width: 100%; padding: 15px 20px; font: inherit; font-weight: 600; font-size: 1rem;
+    border: none; border-radius: 12px; cursor: pointer;
+    background: var(--red); color: #fff; transition: background .15s, transform .1s;
+  }
+  .btn:hover { background: var(--red-dark); }
+  .btn:active { transform: scale(.98); }
+  .btn:focus-visible, .person:focus-visible, .gift:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+  .btn.ghost { background: transparent; color: var(--muted); border: 1.5px solid var(--line); }
+  .btn.ghost:hover { background: #f3ecdf; }
+  .btn.small { width: auto; padding: 8px 14px; font-size: .85rem; border-radius: 9px; }
+  .error { color: var(--red); font-size: .9rem; min-height: 1.3em; margin: 0 0 10px; }
+
+  /* Paso 2 */
+  .people { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+  .person {
+    position: relative; padding: 22px 12px 18px; border-radius: 14px; cursor: pointer;
+    border: 1.5px solid var(--line); background: var(--paper); font: inherit; color: var(--ink);
+    display: flex; flex-direction: column; align-items: center; gap: 10px; transition: transform .12s, border-color .15s, box-shadow .15s;
+  }
+  .person:hover { border-color: var(--red); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+  .person:active { transform: scale(.97); }
+  .avatar {
+    width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+    font-family: Georgia, serif; font-size: 1.35rem; color: #fff; background: var(--red);
+  }
+  .person:nth-child(2) .avatar { background: var(--green); }
+  .person:nth-child(3) .avatar { background: #a7782a; }
+  .person:nth-child(4) .avatar { background: #5b3a6b; }
+  .pname { font-weight: 600; font-size: 1.02rem; word-break: break-word; text-align: center; }
+  .pstate { font-size: .78rem; color: var(--muted); }
+  .person.seen { background: #f1ebdf; }
+  .person.seen .avatar { opacity: .55; }
+  .person.seen .pstate { color: var(--green); font-weight: 600; }
+
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0 0 18px; padding: 0; list-style: none; }
+  .meta li { background: #efe6d6; border-radius: 999px; padding: 6px 12px; font-size: .82rem; color: var(--ink); }
+  .done {
+    text-align: center; background: var(--green); color: var(--cream); border-radius: 14px;
+    padding: 16px; margin-bottom: 18px; line-height: 1.45;
+  }
+  .done strong { color: var(--gold); font-family: Georgia, serif; font-weight: normal; font-size: 1.15rem; display: block; margin-bottom: 2px; }
+
+  details { border-top: 1px solid var(--line); padding-top: 14px; margin-bottom: 18px; }
+  summary { cursor: pointer; font-weight: 600; font-size: .92rem; color: var(--ink); }
+  details p { color: var(--muted); font-size: .86rem; line-height: 1.5; margin: 10px 0 12px; }
+  .links { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .links li { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 8px 8px 8px 14px; }
+  .links span { font-weight: 600; font-size: .92rem; }
+
+  /* Pantalla privada */
+  .overlay {
+    position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 20px;
+    background: radial-gradient(ellipse at center, #17453a 0%, #071a14 100%);
+  }
+  .secret { width: 100%; max-width: 420px; text-align: center; color: var(--cream); }
+  .secret h2 { font-size: 1.7rem; margin-bottom: 8px; }
+  .secret .lead { color: #c9c0ae; margin-bottom: 26px; }
+  .secret .btn.ghost { color: var(--cream); border-color: rgba(251,246,236,.3); }
+  .secret .btn.ghost:hover { background: rgba(251,246,236,.08); }
+  .stack { display: grid; gap: 10px; }
+  .note { font-size: .85rem; color: var(--gold); margin: -10px 0 22px; }
+
+  .gift {
+    position: relative; width: 170px; height: 170px; margin: 0 auto 20px; display: block;
+    background: none; border: none; cursor: pointer; padding: 0;
+    animation: wobble 2.6s ease-in-out infinite;
+  }
+  .gift .box {
+    position: absolute; left: 20px; right: 20px; bottom: 0; height: 104px; border-radius: 6px;
+    background:
+      linear-gradient(90deg, transparent 43%, var(--gold) 43%, var(--gold) 57%, transparent 57%),
+      var(--red);
+    box-shadow: inset 0 -10px 0 rgba(0,0,0,.12);
+  }
+  .gift .lid {
+    position: absolute; left: 10px; right: 10px; top: 46px; height: 32px; border-radius: 6px;
+    background:
+      linear-gradient(90deg, transparent 43%, #e2b862 43%, #e2b862 57%, transparent 57%),
+      var(--red-dark);
+    transition: transform .55s cubic-bezier(.3,1.4,.5,1), opacity .5s .2s;
+    transform-origin: 20% 100%;
+  }
+  .gift .lid::before, .gift .lid::after {
+    content: ""; position: absolute; top: -26px; width: 38px; height: 28px;
+    border: 7px solid var(--gold); border-radius: 50% 50% 10% 50%;
+  }
+  .gift .lid::before { left: calc(50% - 40px); transform: rotate(-18deg); }
+  .gift .lid::after { right: calc(50% - 40px); transform: scaleX(-1) rotate(-18deg); }
+  .gift.open { animation: none; }
+  .gift.open .lid { transform: translate(-10px, -70px) rotate(-28deg); opacity: 0; }
+  @keyframes wobble {
+    0%, 70%, 100% { transform: rotate(0); }
+    76% { transform: rotate(-5deg); }
+    82% { transform: rotate(5deg); }
+    88% { transform: rotate(-3deg); }
+    94% { transform: rotate(2deg); }
+  }
+
+  .result { animation: rise .6s ease-out both; }
+  .result .label { text-transform: uppercase; letter-spacing: .2em; font-size: .75rem; color: var(--gold); margin: 0 0 10px; }
+  .result .who {
+    font-family: Georgia, serif; font-size: clamp(2.4rem, 12vw, 3.4rem); line-height: 1.05; margin: 0 0 20px;
+    word-break: break-word;
+  }
+  .result .meta li { background: rgba(251,246,236,.1); color: var(--cream); }
+  .result .shh { color: #c9c0ae; font-size: .9rem; margin: 0 0 26px; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); z-index: 20;
+    background: var(--ink); color: var(--cream); padding: 10px 18px; border-radius: 999px; font-size: .9rem;
+    opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  footer { text-align: center; color: rgba(251,246,236,.5); font-size: .8rem; margin-top: 26px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gift, .result { animation: none; }
+    .gift .lid { transition: opacity .2s; }
+  }
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<main class="wrap" id="app">
+  <header>
+    <p class="eyebrow">Navidad 2026</p>
+    <h1>Amigo Secreto<span>Familia Mellado</span></h1>
+  </header>
+
+  <!-- Paso 1: configurar -->
+  <section class="card" id="step-setup">
+    <h2>¿Quiénes juegan?</h2>
+    <p class="lead">Escribe los nombres de los cuatro participantes. Nadie puede salir sorteado consigo mismo.</p>
+    <form id="setup-form" novalidate>
+      <div class="names">
+        <div class="name-row"><span class="num">1</span><input type="text" name="n" maxlength="30" placeholder="Nombre" aria-label="Participante 1" autocomplete="off"></div>
+        <div class="name-row"><span class="num">2</span><input type="text" name="n" maxlength="30" placeholder="Nombre" aria-label="Participante 2" autocomplete="off"></div>
+        <div class="name-row"><span class="num">3</span><input type="text" name="n" maxlength="30" placeholder="Nombre" aria-label="Participante 3" autocomplete="off"></div>
+        <div class="name-row"><span class="num">4</span><input type="text" name="n" maxlength="30" placeholder="Nombre" aria-label="Participante 4" autocomplete="off"></div>
+      </div>
+      <div class="row2">
+        <div>
+          <label for="budget">Monto del regalo <span style="font-weight:normal;color:var(--muted)">(opcional)</span></label>
+          <input type="text" id="budget" maxlength="20" placeholder="Ej: $20.000" autocomplete="off">
+        </div>
+        <div>
+          <label for="date">Día del intercambio <span style="font-weight:normal;color:var(--muted)">(opcional)</span></label>
+          <input type="date" id="date">
+        </div>
+      </div>
+      <label class="check">
+        <input type="checkbox" id="no-mutual" checked>
+        <span>Evitar que dos personas se regalen entre sí (así se forma una sola cadena de regalos).</span>
+      </label>
+      <p class="error" id="setup-error" role="alert"></p>
+      <button type="submit" class="btn">Hacer el sorteo</button>
+    </form>
+  </section>
+
+  <!-- Paso 2: cada uno descubre a quién regala -->
+  <section class="card" id="step-reveal" hidden>
+    <h2>¡Sorteo listo!</h2>
+    <p class="lead">Pasen el teléfono de mano en mano. Cada persona toca su nombre, mira en privado a quién le regala y luego lo oculta.</p>
+    <div class="people" id="people"></div>
+    <ul class="meta" id="meta"></ul>
+    <div class="done" id="all-done" hidden>
+      <strong>¡Todos ya saben a quién regalar!</strong>
+      Ahora a buscar el regalo perfecto. Felices fiestas, familia.
+    </div>
+    <details>
+      <summary>¿No están juntos? Enviar por enlace</summary>
+      <p>Cada enlace muestra solo el amigo secreto de esa persona. Envíaselo por WhatsApp. Funciona cuando esta página está publicada en internet; si la abriste como archivo en tu computador, mejor usa el modo de pasar el teléfono.</p>
+      <ul class="links" id="links"></ul>
+    </details>
+    <button type="button" class="btn ghost" id="reset">Hacer un sorteo nuevo</button>
+  </section>
+
+  <footer>Hecho con cariño para la familia Mellado</footer>
+</main>
+
+<!-- Pantalla privada -->
+<div class="overlay" id="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="secret-title">
+  <div class="secret">
+    <div id="s-confirm">
+      <h2 id="secret-title">¿Eres <span id="c-name"></span>?</h2>
+      <p class="lead">Asegúrate de que nadie más esté mirando la pantalla.</p>
+      <p class="note" id="c-seen" hidden>Ya viste tu amigo secreto antes. Puedes volver a verlo.</p>
+      <div class="stack">
+        <button type="button" class="btn" id="c-yes">Sí, soy yo</button>
+        <button type="button" class="btn ghost" id="c-no">No, volver</button>
+      </div>
+    </div>
+
+    <div id="s-gift" hidden>
+      <h2>Hola, <span id="g-name"></span></h2>
+      <p class="lead">Toca el regalo para descubrir a quién le regalas.</p>
+      <button type="button" class="gift" id="gift" aria-label="Abrir el regalo">
+        <span class="box"></span><span class="lid"></span>
+      </button>
+    </div>
+
+    <div id="s-result" hidden>
+      <div class="result">
+        <p class="label">Tu amigo secreto es</p>
+        <p class="who" id="r-name"></p>
+        <ul class="meta" id="r-meta"></ul>
+        <p class="shh">Guárdalo en secreto. No se lo digas a nadie.</p>
+        <button type="button" class="btn" id="r-done">Listo, ocultar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const STORE_KEY = 'amigo-secreto-mellado-v1';
+  const SALT = new TextEncoder().encode('familia-mellado-navidad');
+  const N = 4;
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- Codificación (para que el resultado no se lea a simple vista) ----------
+  function encode(obj) {
+    const bytes = new TextEncoder().encode(JSON.stringify(obj));
+    let s = '';
+    bytes.forEach((b, i) => { s += String.fromCharCode(b ^ SALT[i % SALT.length]); });
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function decode(str) {
+    try {
+      str = str.replace(/-/g, '+').replace(/_/g, '/');
+      while (str.length % 4) str += '=';
+      const raw = atob(str);
+      const bytes = Uint8Array.from(raw, (c, i) => c.charCodeAt(0) ^ SALT[i % SALT.length]);
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch { return null; }
+  }
+
+  // ---------- Sorteo ----------
+  function randInt(max) {
+    const a = new Uint32Array(1);
+    crypto.getRandomValues(a);
+    return a[0] % max;
+  }
+  function draw(n, avoidMutual) {
+    for (let t = 0; t < 5000; t++) {
+      const p = [...Array(n).keys()];
+      for (let i = n - 1; i > 0; i--) {
+        const j = randInt(i + 1);
+        [p[i], p[j]] = [p[j], p[i]];
+      }
+      if (p.some((v, i) => v === i)) continue;               // nadie se regala a sí mismo
+      if (avoidMutual && p.some((v, i) => p[v] === i)) continue; // sin parejas cruzadas
+      return p;
+    }
+    return null;
+  }
+
+  // ---------- Estado ----------
+  let state = null;
+  function save() {
+    try { localStorage.setItem(STORE_KEY, encode(state)); } catch {}
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      const s = raw && decode(raw);
+      if (s && Array.isArray(s.names) && Array.isArray(s.pairs) && s.names.length === N) return s;
+    } catch {}
+    return null;
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '';
+    const [y, m, d] = iso.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    if (isNaN(dt)) return '';
+    const txt = dt.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
+    return txt.charAt(0).toUpperCase() + txt.slice(1);
+  }
+  function fillMeta(ul, budget, date) {
+    ul.replaceChildren();
+    const items = [];
+    if (budget) items.push('Monto: ' + budget);
+    if (date) items.push(formatDate(date));
+    items.forEach((t) => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+    ul.hidden = items.length === 0;
+  }
+
+  // ---------- Paso 1 ----------
+  const form = $('setup-form');
+  const nameInputs = [...form.querySelectorAll('input[name=n]')];
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const err = $('setup-error');
+    const names = nameInputs.map((i) => i.value.trim().replace(/\s+/g, ' '));
+    const emptyIdx = names.findIndex((n) => !n);
+    if (emptyIdx !== -1) {
+      err.textContent = 'Falta escribir el nombre del participante ' + (emptyIdx + 1) + '.';
+      nameInputs[emptyIdx].focus();
+      return;
+    }
+    const lower = names.map((n) => n.toLocaleLowerCase('es'));
+    const dup = lower.findIndex((n, i) => lower.indexOf(n) !== i);
+    if (dup !== -1) {
+      err.textContent = 'Hay dos participantes con el nombre "' + names[dup] + '". Agrega una inicial para distinguirlos.';
+      nameInputs[dup].focus();
+      return;
+    }
+    err.textContent = '';
+    const pairs = draw(N, $('no-mutual').checked);
+    state = {
+      names,
+      pairs,
+      seen: Array(N).fill(false),
+      budget: $('budget').value.trim(),
+      date: $('date').value,
+      noMutual: $('no-mutual').checked,
+    };
+    save();
+    showReveal();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  // ---------- Paso 2 ----------
+  function showReveal() {
+    $('step-setup').hidden = true;
+    $('step-reveal').hidden = false;
+
+    const wrap = $('people');
+    wrap.replaceChildren();
+    state.names.forEach((name, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'person' + (state.seen[i] ? ' seen' : '');
+      const av = document.createElement('span');
+      av.className = 'avatar';
+      av.textContent = name.charAt(0).toLocaleUpperCase('es');
+      const nm = document.createElement('span');
+      nm.className = 'pname';
+      nm.textContent = name;
+      const st = document.createElement('span');
+      st.className = 'pstate';
+      st.textContent = state.seen[i] ? '✓ Ya lo vio' : 'Toca para ver';
+      b.append(av, nm, st);
+      b.addEventListener('click', () => openSecret(i));
+      wrap.appendChild(b);
+    });
+
+    fillMeta($('meta'), state.budget, state.date);
+    $('all-done').hidden = !state.seen.every(Boolean);
+
+    const links = $('links');
+    links.replaceChildren();
+    state.names.forEach((name, i) => {
+      const li = document.createElement('li');
+      const sp = document.createElement('span');
+      sp.textContent = name;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn ghost small';
+      btn.textContent = 'Copiar enlace';
+      btn.addEventListener('click', () => shareLink(i));
+      li.append(sp, btn);
+      links.appendChild(li);
+    });
+  }
+
+  function linkFor(i) {
+    const payload = { n: state.names[i], r: state.names[state.pairs[i]], b: state.budget, d: state.date };
+    return location.href.split('#')[0] + '#s=' + encode(payload);
+  }
+  async function shareLink(i) {
+    const url = linkFor(i);
+    const text = 'Hola ' + state.names[i] + ', este es tu enlace del Amigo Secreto de la familia Mellado. Ábrelo cuando estés a solas:';
+    try {
+      await navigator.clipboard.writeText(text + ' ' + url);
+      toast('Enlace de ' + state.names[i] + ' copiado');
+    } catch {
+      window.prompt('Copia este enlace para ' + state.names[i] + ':', url);
+    }
+  }
+
+  $('reset').addEventListener('click', () => {
+    if (!confirm('¿Seguro? Se borrará el sorteo actual y habrá que hacerlo de nuevo.')) return;
+    try { localStorage.removeItem(STORE_KEY); } catch {}
+    state = null;
+    $('step-reveal').hidden = true;
+    $('step-setup').hidden = false;
+  });
+
+  // ---------- Pantalla privada ----------
+  let current = null;
+  let linkMode = null;
+
+  function showStep(id) {
+    ['s-confirm', 's-gift', 's-result'].forEach((s) => { $(s).hidden = s !== id; });
+    const focusEl = { 's-confirm': 'c-yes', 's-gift': 'gift', 's-result': 'r-done' }[id];
+    setTimeout(() => $(focusEl).focus(), 30);
+  }
+  function resetGift() {
+    $('gift').classList.remove('open');
+  }
+
+  function openSecret(i) {
+    current = i;
+    $('c-name').textContent = state.names[i];
+    $('c-seen').hidden = !state.seen[i];
+    resetGift();
+    $('overlay').hidden = false;
+    $('app').setAttribute('aria-hidden', 'true');
+    showStep('s-confirm');
+  }
+  function closeSecret() {
+    $('overlay').hidden = true;
+    $('app').removeAttribute('aria-hidden');
+    current = null;
+  }
+
+  $('c-no').addEventListener('click', closeSecret);
+  $('c-yes').addEventListener('click', () => {
+    $('g-name').textContent = state.names[current];
+    showStep('s-gift');
+  });
+
+  let opening = false;
+  $('gift').addEventListener('click', () => {
+    if (opening) return;
+    opening = true;
+    $('gift').classList.add('open');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(() => {
+      if (linkMode) {
+        $('r-name').textContent = linkMode.r;
+        fillMeta($('r-meta'), linkMode.b, linkMode.d);
+      } else {
+        $('r-name').textContent = state.names[state.pairs[current]];
+        fillMeta($('r-meta'), state.budget, state.date);
+      }
+      showStep('s-result');
+      opening = false;
+    }, reduce ? 150 : 650);
+  });
+
+  $('r-done').addEventListener('click', () => {
+    $('r-name').textContent = '';
+    if (linkMode) {
+      resetGift();
+      showStep('s-gift');
+      return;
+    }
+    state.seen[current] = true;
+    save();
+    closeSecret();
+    showReveal();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('overlay').hidden && !$('s-confirm').hidden && !linkMode) closeSecret();
+  });
+
+  // ---------- Toast ----------
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  // ---------- Inicio ----------
+  const hash = location.hash.match(/^#s=([\w-]+)$/);
+  if (hash) {
+    const data = decode(hash[1]);
+    if (data && data.n && data.r) {
+      linkMode = data;
+      $('step-setup').hidden = true;
+      $('g-name').textContent = data.n;
+      $('overlay').hidden = false;
+      $('app').setAttribute('aria-hidden', 'true');
+      showStep('s-gift');
+    }
+  }
+  if (!linkMode) {
+    state = load();
+    if (state) {
+      state.names.forEach((n, i) => { nameInputs[i].value = n; });
+      $('budget').value = state.budget || '';
+      $('date').value = state.date || '';
+      $('no-mutual').checked = state.noMutual !== false;
+      showReveal();
+    }
+  }
+
+  // ---------- Nieve ----------
+  const canvas = $('snow');
+  const ctx = canvas.getContext('2d');
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && ctx) {
+    let w, h, flakes = [];
+    const resize = () => {
+      const dpr = window.devicePixelRatio || 1;
+      w = innerWidth; h = innerHeight;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    addEventListener('resize', resize);
+    const count = Math.min(70, Math.round(innerWidth / 12));
+    for (let i = 0; i < count; i++) {
+      flakes.push({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 2.2 + .6, s: Math.random() * .5 + .25, d: Math.random() * Math.PI * 2 });
+    }
+    const tick = () => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(255,255,255,.75)';
+      for (const f of flakes) {
+        f.y += f.s; f.d += .01; f.x += Math.sin(f.d) * .3;
+        if (f.y > h + 5) { f.y = -5; f.x = Math.random() * w; }
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+      }
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }
+})();
+</script>
+</body>
+</html>
