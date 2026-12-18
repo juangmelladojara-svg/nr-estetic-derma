@@ -74,6 +74,10 @@
   .btn.small { width: auto; min-height: 44px; padding: 8px 14px; font-size: .85rem; border-radius: 9px; }
   .links li { flex-wrap: wrap; }
   .links input { flex: 1 1 100%; font-size: .85rem; padding: 8px 10px; }
+  .share-box { background: #fff4d9; border: 1.5px solid var(--gold); border-radius: 12px; padding: 14px; margin: 6px 0 18px; }
+  .share-box p { margin: 0 0 12px; font-size: .9rem; line-height: 1.45; }
+  .share-box .error { margin: 10px 0 0; }
+  .confirm-reset .error { margin: 10px 0 0; }
   .confirm-reset { background: #f3ecdf; border-radius: 12px; padding: 14px; margin-top: 10px; text-align: center; }
   .confirm-reset p { margin: 0 0 12px; font-size: .92rem; }
   .confirm-reset div { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
@@ -202,7 +206,7 @@
   <!-- Paso 1: configurar -->
   <section class="card" id="step-setup">
     <h2>¿Quiénes juegan?</h2>
-    <p class="lead">Escribe los nombres de los cuatro participantes. Nadie puede salir sorteado consigo mismo.</p>
+    <p class="lead" id="setup-lead">Escribe los nombres de los cuatro participantes. Nadie puede salir sorteado consigo mismo.</p>
     <form id="setup-form" novalidate>
       <div class="names">
         <div class="name-row"><span class="num">1</span><input type="text" name="n" id="n1" maxlength="30" placeholder="Nombre" aria-label="Participante 1" autocomplete="off"></div>
@@ -232,7 +236,12 @@
   <!-- Paso 2: cada uno descubre a quién regala -->
   <section class="card" id="step-reveal" hidden>
     <h2>¡Sorteo listo!</h2>
-    <p class="lead">Pasen el teléfono de mano en mano. Cada persona toca su nombre, mira en privado a quién le regala y luego lo oculta.</p>
+    <div class="share-box" id="share-box" hidden>
+      <p>Este sorteo está guardado solo en este teléfono. Guárdalo en la página para que todos los que abran el enlace vean el mismo.</p>
+      <button type="button" class="btn" id="share-draw">Guardar el sorteo para todos</button>
+      <p class="error" id="share-error" role="alert"></p>
+    </div>
+    <p class="lead" id="reveal-lead">Pasen el teléfono de mano en mano. Cada persona toca su nombre, mira en privado a quién le regala y luego lo oculta.</p>
     <div class="people" id="people"></div>
     <ul class="meta" id="meta"></ul>
     <div class="done" id="all-done" hidden>
@@ -251,6 +260,7 @@
         <button type="button" class="btn small" id="reset-yes">Sí, borrar</button>
         <button type="button" class="btn ghost small" id="reset-no">Cancelar</button>
       </div>
+      <p class="error" id="reset-error" role="alert"></p>
     </div>
   </section>
 
@@ -292,11 +302,18 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<!-- Sorteo guardado en la página (codificado). Lo escribe la propia página al hacer el sorteo. -->
+<script type="application/json" id="sorteo">""</script>
+
 <script>
 (() => {
   // Dirección pública de la página en Claude (para los enlaces individuales)
   const SHARE_BASE = 'https://claude.ai/artifact/LJZDJEftYYcYc34BC2tnGf';
   const STORE_KEY = 'amigo-secreto-mellado-v1';
+  const SEEN_KEY = 'amigo-secreto-mellado-visto-';
+  // Dentro del visor de Claude la página corre en un marco y el sorteo se guarda en la página misma.
+  const SHARED = window.top !== window;
+  const INITIAL_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
   const SALT = new TextEncoder().encode('familia-mellado-navidad');
   const N = 4;
   const $ = (id) => document.getElementById(id);
@@ -351,16 +368,71 @@
 
   // ---------- Estado ----------
   let state = null;
+  const valid = (s) => s && Array.isArray(s.names) && Array.isArray(s.pairs) && s.names.length === N && s.pairs.length === N;
+  const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
+
   function save() {
-    try { localStorage.setItem(STORE_KEY, encode(state)); } catch {}
+    try {
+      if (state.shared) localStorage.setItem(SEEN_KEY + state.id, JSON.stringify(state.seen));
+      else localStorage.setItem(STORE_KEY, encode(state));
+    } catch {}
   }
-  function load() {
+  function loadSeen(id) {
+    try {
+      const a = JSON.parse(localStorage.getItem(SEEN_KEY + id));
+      if (Array.isArray(a) && a.length === N) return a.map(Boolean);
+    } catch {}
+    return Array(N).fill(false);
+  }
+  function loadEmbedded() {
+    try {
+      const raw = JSON.parse($('sorteo').textContent || '""');
+      const s = raw && decode(raw);
+      if (valid(s) && s.id) return { ...s, shared: true, seen: loadSeen(s.id) };
+    } catch {}
+    return null;
+  }
+  function loadLocal() {
     try {
       const raw = localStorage.getItem(STORE_KEY);
       const s = raw && decode(raw);
-      if (s && Array.isArray(s.names) && Array.isArray(s.pairs) && s.names.length === N) return s;
+      if (valid(s)) return { ...s, shared: false, seen: Array.isArray(s.seen) ? s.seen : Array(N).fill(false) };
     } catch {}
     return null;
+  }
+
+  // ---------- Guardar el sorteo en la página (para todos) ----------
+  async function pageSource() {
+    try {
+      const r = await fetch(location.href.split('#')[0], { cache: 'no-store' });
+      const t = await r.text();
+      if (r.ok && /^<!DOCTYPE html>/i.test(t.trim()) && t.includes('id="sorteo"')) return t;
+    } catch {}
+    return INITIAL_HTML;
+  }
+  async function publishDraw(data, errEl, btn) {
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Guardando…';
+    errEl.textContent = '';
+    try {
+      const use = window.claude?.use;
+      const art = use ? await Promise.race([use('artifact'), new Promise((r) => setTimeout(() => r(null), 20000))]) : null;
+      if (!art) throw new Error('not_granted');
+      const html = await pageSource();
+      const payload = data ? JSON.stringify(encode(data)) : '""';
+      const next = html.replace(/(<script type="application\/json" id="sorteo">)[\s\S]*?(<\/script>)/, (_, a, b) => a + payload + b);
+      await art.publish(next);
+      // La página se recarga sola con el sorteo guardado.
+    } catch (e) {
+      const msg = String(e && (e.code || e.message || e));
+      if (/conflict/i.test(msg)) return;
+      errEl.textContent = /not_writer|not_granted|denied|permission/i.test(msg)
+        ? 'Solo quien creó esta página puede hacer o borrar el sorteo. Pídeselo y vuelve a abrir el enlace.'
+        : 'No se pudo guardar el sorteo. Revisa tu conexión e inténtalo de nuevo.';
+      btn.disabled = false;
+      btn.textContent = label;
+    }
   }
 
   function formatDate(iso) {
@@ -402,15 +474,19 @@
       return;
     }
     err.textContent = '';
-    const pairs = draw(N, $('no-mutual').checked);
-    state = {
+    const data = {
+      id: newId(),
       names,
-      pairs,
-      seen: Array(N).fill(false),
+      pairs: draw(N, $('no-mutual').checked),
       budget: $('budget').value.trim(),
       date: $('date').value,
       noMutual: $('no-mutual').checked,
     };
+    if (SHARED) {
+      publishDraw(data, err, form.querySelector('button[type=submit]'));
+      return;
+    }
+    state = { ...data, shared: false, seen: Array(N).fill(false) };
     save();
     showReveal();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -435,14 +511,18 @@
       nm.textContent = name;
       const st = document.createElement('span');
       st.className = 'pstate';
-      st.textContent = state.seen[i] ? '✓ Ya lo vio' : 'Toca para ver';
+      st.textContent = state.seen[i] ? (state.shared ? '✓ Visto aquí' : '✓ Ya lo vio') : 'Toca para ver';
       b.append(av, nm, st);
       b.addEventListener('click', () => openSecret(i));
       wrap.appendChild(b);
     });
 
     fillMeta($('meta'), state.budget, state.date);
-    $('all-done').hidden = !state.seen.every(Boolean);
+    $('all-done').hidden = state.shared || !state.seen.every(Boolean);
+    $('share-box').hidden = !(SHARED && !state.shared);
+    $('reveal-lead').textContent = state.shared
+      ? 'Este sorteo es el mismo para todos los que abran el enlace. Cada persona toca su nombre, en su propio teléfono o pasándose uno, mira en privado a quién le regala y luego lo oculta.'
+      : 'Pasen el teléfono de mano en mano. Cada persona toca su nombre, mira en privado a quién le regala y luego lo oculta.';
 
     const links = $('links');
     links.replaceChildren();
@@ -500,7 +580,17 @@
     $('reset-box').hidden = true;
     $('reset').hidden = false;
   });
+  $('share-draw').addEventListener('click', () => {
+    const { shared, seen, ...data } = state;
+    data.id = data.id || newId();
+    try { localStorage.setItem(SEEN_KEY + data.id, JSON.stringify(seen)); } catch {}
+    publishDraw(data, $('share-error'), $('share-draw'));
+  });
   $('reset-yes').addEventListener('click', () => {
+    if (state && state.shared) {
+      publishDraw(null, $('reset-error'), $('reset-yes'));
+      return;
+    }
     $('reset-box').hidden = true;
     $('reset').hidden = false;
     try { localStorage.removeItem(STORE_KEY); } catch {}
@@ -606,8 +696,11 @@
   }
   checkHash();
   addEventListener('hashchange', checkHash);
+  if (SHARED) {
+    $('setup-lead').textContent = 'Quien organiza escribe los cuatro nombres y hace el sorteo. Queda guardado en esta página, así que todos los que abran el enlace verán el mismo sorteo.';
+  }
   if (!linkMode) {
-    state = load();
+    state = loadEmbedded() || loadLocal();
     if (state) {
       state.names.forEach((n, i) => { nameInputs[i].value = n; });
       $('budget').value = state.budget || '';
